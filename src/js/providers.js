@@ -338,7 +338,20 @@ async function* openaiStream(req) {
   if (openaiReasons(req.model)) body.reasoning = { effort: req.think ? "medium" : "low" };
   if (req.json) body.text = { format: { type: "json_object" } };
 
-  const res = await post("https://api.openai.com/v1/responses", { authorization: `Bearer ${req.key}` }, body, req.signal);
+  let res;
+  try {
+    res = await post("https://api.openai.com/v1/responses", { authorization: `Bearer ${req.key}` }, body, req.signal);
+  } catch (e) {
+    // OpenAI turns a wrong key away with a reply that a web page is not allowed to read, so
+    // from here a wrong key looks exactly like no connection. Its list of models does answer
+    // in a way the page can read: one more question there tells the two apart.
+    if (e?.code !== "network") throw e;
+    const told = await listModels("openai", { key: req.key }).then(
+      () => null,
+      (why) => why
+    );
+    throw told?.code === "auth" ? told : e;
+  }
   const sources = sourceList();
   let text = "";
   let usage = null;

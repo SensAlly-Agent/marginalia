@@ -100,7 +100,9 @@ if (services) {
   }
 }
 
-const errors = p.errors.filter((e) => !/401|403|Failed to load resource/.test(e));
+// A wrong key at OpenAI is refused in a way the browser reports as a blocked request; the page
+// then asks again somewhere it can read the answer (see openaiStream). That one line is expected.
+const errors = p.errors.filter((e) => !/401|403|Failed to load resource/.test(e) && !(services && /api\.openai\.com\/v1\/responses.*CORS policy/.test(e)));
 check("no script errors", errors.length === 0, errors.slice(0, 5));
 await p.close();
 server?.close();

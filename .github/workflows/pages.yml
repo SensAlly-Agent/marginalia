@@ -29,6 +29,7 @@ jobs:
         run: |
           node tools/checks/article.test.mjs
           node tools/checks/translate.test.mjs
+          node tools/checks/providers.test.mjs
       - name: Lay out the site
         run: |
           mkdir _site
