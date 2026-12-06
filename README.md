@@ -58,7 +58,7 @@ The notes and translations in these pictures are sample text played back through
 - **Three services, one stream.** DeepSeek, OpenAI and Claude each speak their own protocol for streaming, web search and usage. Each is adapted to the same short list of events, and nothing above that layer knows which service is answering.
 - **Cheap follow-ups by construction.** The text always goes first in a request and never changes between questions, so every question after the first reads it from the service's cache.
 - **A cover drawn in WebGPU.** A fan of bent pages set with real text, lit by a studio rendered in Blender, seen through a refracting reading glass, with shadows, depth of field and bloom. Browsers without WebGPU get a still picture, and readers who ask for less motion get a single frame.
-- **Checked in a real browser.** A small driver for the Chrome DevTools Protocol (no Puppeteer) opens the built file and exercises it. Some 330 checks cover the text parser, storage, anchoring, the reading page, translation, the cover and the hosted page.
+- **Checked in a real browser.** A small driver for the Chrome DevTools Protocol (no Puppeteer) opens the built file and exercises it. More than 330 checks cover the text parser, storage, the service layer, anchoring, the reading page, translation, the cover and the hosted page.
 
 ## Build and check
 

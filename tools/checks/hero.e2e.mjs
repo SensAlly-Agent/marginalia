@@ -13,7 +13,10 @@ const clean = (p) => p.errors.filter((e) => !/401|Failed to load resource/.test(
   await p.sleep(4200);
   const a = await state(p);
   check("drawn with WebGPU", a?.mode === "webgpu" && a.live === "1" && !a.still, a);
-  check("two samples per CSS pixel each way, within the budget", a && a.width === Math.round(a.box[0] * 2) && a.width * a.height <= 3.71e6, a);
+  // The cover draws fewer pixels rather than fewer frames when a machine cannot keep up (see the
+  // end of draw() in hero.js), so on a busy or warm machine the scale may already be below 1 here.
+  check("two samples per CSS pixel each way, fewer only where frames ran slow, within the budget", a && a.scale <= 1 && a.scale >= 0.45 && Math.abs(a.width - a.box[0] * 2 * a.scale) <= 2 && a.width * a.height <= 3.71e6, a);
+  if (a && a.scale < 1) console.log(`  note: this machine was slow enough just now for the cover to draw at ${Math.round(a.scale * 100)}% of its full resolution`);
   check("beside the words in a wide window", a && a.position === "absolute" && a.strip === false, a);
   await p.sleep(600);
   const b = await state(p);

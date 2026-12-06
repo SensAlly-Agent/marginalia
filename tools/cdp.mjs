@@ -35,6 +35,16 @@ export async function launch({ headless = true, width = 1440, height = 900, dpr 
     "about:blank",
   ];
   const proc = spawn(CHROME, args, { stdio: "ignore" });
+  // A browser must not outlive the script that started it. A check that throws half-way would
+  // otherwise leave one running, still drawing, and slow down every check after it.
+  const reap = () => {
+    try {
+      proc.kill();
+      if (ownProfile) rmSync(dir, { recursive: true, force: true });
+    } catch {}
+  };
+  process.once("exit", reap);
+  for (const signal of ["SIGINT", "SIGTERM"]) process.once(signal, () => process.exit(130));
   let version;
   for (let i = 0; i < 80; i++) {
     try {
@@ -200,6 +210,7 @@ export async function launch({ headless = true, width = 1440, height = 900, dpr 
       proc.kill();
       await sleep(150);
       if (ownProfile) rmSync(dir, { recursive: true, force: true });
+      process.off("exit", reap);
     },
   };
   return page;
