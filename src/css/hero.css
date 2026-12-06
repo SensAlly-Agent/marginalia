@@ -1,0 +1,52 @@
+/* The cover's picture: a WebGPU canvas behind the words, or a still where WebGPU is missing. */
+
+.hero-stage {
+  /* It dissolves into the page at its foot, so the shelf below begins on clean paper. */
+  mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 110px), transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 110px), transparent 100%);
+  opacity: 0;
+  transition: opacity 1.1s var(--ease-out);
+}
+.hero-stage[data-live="1"],
+.hero-stage.is-still {
+  opacity: 1;
+}
+.hero-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+/* The still is the right-hand part of the cover, so it is hung from the right at full height. */
+.hero-stage.is-still {
+  background-repeat: no-repeat;
+  background-position: right center;
+  background-size: auto 100%;
+}
+
+/* In a narrow window there is no room beside the words, so the wheel gets a strip of its own
+   under them (hero.js reads the same width to frame it). */
+@media (max-width: 1000px) {
+  .hero {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    min-height: 0;
+    padding-bottom: 0;
+  }
+  .hero-copy {
+    order: 1;
+  }
+  .hero-stage {
+    position: relative;
+    inset: auto;
+    order: 2;
+    flex: 1 1 auto;
+    min-height: clamp(270px, 62vw, 500px);
+    margin: 12px calc(var(--gutter) * -1) 0;
+  }
+  .hero-stage.is-still {
+    background-position: 62% center;
+  }
+}

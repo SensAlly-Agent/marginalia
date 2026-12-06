@@ -1,0 +1,6 @@
+# The built file: made by tools/build.mjs, published by the workflow, attached to releases.
+dist/
+# Screenshots the visual checks write for a person to look at.
+shots/
+node_modules/
+.DS_Store

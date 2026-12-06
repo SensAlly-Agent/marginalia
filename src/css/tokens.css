@@ -1,0 +1,145 @@
+/* ==========================================================================
+   眉批 Marginalia — design tokens.
+
+   One idea carries the whole system: a page of black ink on paper, and a
+   second hand writing in the margin in cinnabar red (朱批). Black is the
+   author. Red is the reader's companion. Nothing else is allowed to be red.
+
+   Two grounds: 纸 (paper, light) and 墨 (ink, dark). Highlighters are named
+   for the mineral pigments of Chinese painting.
+   ========================================================================== */
+
+:root {
+  /* ── type ── */
+  --font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+  --font-read: "Iowan Old Style", "Charter", "Constantia", "Palatino Linotype", Georgia, "Songti SC", "Source Han Serif SC", "Noto Serif CJK SC", "STSong", "SimSun", serif;
+  --font-mono: "SF Mono", ui-monospace, "JetBrains Mono", Menlo, Consolas, monospace;
+
+  --read-size: 19px;
+  --read-leading: 1.68;
+
+  /* ── shape ── */
+  --r-xs: 5px;
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-lg: 18px;
+  --r-xl: 26px;
+  --r-full: 999px;
+
+  /* ── motion: ink settles, it never bounces around ── */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in: cubic-bezier(0.7, 0, 0.84, 0);
+  --ease-io: cubic-bezier(0.65, 0, 0.35, 1);
+  --spring: linear(0, 0.03 2.5%, 0.106 5%, 0.212 7.5%, 0.58 15%, 0.693 17.5%, 0.791 20%, 0.875 22.5%, 0.943 25%, 0.995 27.5%, 1.034 30%, 1.06 32.5%, 1.076 35%, 1.083 40%, 0.999 67.5%, 1);
+  --spring-soft: linear(0, 0.02 2.5%, 0.072 5%, 0.144 7.5%, 0.489 17.5%, 0.641 22.5%, 0.762 27.5%, 0.854 32.5%, 0.918 37.5%, 0.96 42.5%, 0.995 50%, 1);
+  --dur-1: 120ms;
+  --dur-2: 220ms;
+  --dur-3: 380ms;
+  --dur-4: 640ms;
+
+  /* ── layout ── */
+  --bar-h: 56px;
+  --measure: 34.5em;
+  --margin-w: 348px;
+  --gutter: clamp(18px, 4vw, 44px);
+
+  /* ── pigments (r g b), mixed with alpha where used ── */
+  --pig-yellow: 240 178 22; /* 藤黄 gamboge  */
+  --pig-green: 74 168 112; /* 石绿 malachite */
+  --pig-blue: 66 128 222; /* 石青 azurite  */
+  --pig-pink: 226 88 132; /* 胭脂 rouge    */
+}
+
+/* ── 纸 · paper ── */
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f4f1ea;
+  --bg-raised: #fbf9f4;
+  --bg-sunk: #ebe6db;
+  --bg-glass: rgb(244 241 234 / 0.78);
+  --ink: #191815;
+  --ink-2: #48453e;
+  --ink-3: #7c776d;
+  --ink-4: #a9a397;
+  --rule: rgb(25 24 21 / 0.09);
+  --rule-strong: rgb(25 24 21 / 0.17);
+  --fill: rgb(25 24 21 / 0.045);
+  --fill-strong: rgb(25 24 21 / 0.085);
+
+  --zhu: #c8371b; /* 朱: the companion's pen */
+  --zhu-text: #b02e15; /* the same red, dark enough to read as text on paper */
+  --zhu-wash: rgb(200 55 27 / 0.075);
+  --zhu-wash-strong: rgb(200 55 27 / 0.15);
+  --zhu-on: #fdf6f2; /* text set on solid 朱 */
+
+  --hl-a: 0.42;
+  --hl-a-strong: 0.68;
+  --hl-blend: multiply;
+
+  --scrim: rgb(28 24 18 / 0.34);
+  --shadow-1: 0 1px 2px rgb(40 30 20 / 0.05), 0 1px 1px rgb(40 30 20 / 0.03);
+  --shadow-2: 0 1px 1px rgb(40 30 20 / 0.03), 0 12px 28px -18px rgb(40 30 20 / 0.28), 0 2px 6px -3px rgb(40 30 20 / 0.08);
+  --shadow-3: 0 1px 1px rgb(40 30 20 / 0.05), 0 26px 60px -22px rgb(40 30 20 / 0.42), 0 6px 16px -8px rgb(40 30 20 / 0.16);
+  --grain: 0.055;
+  --grain-blend: multiply;
+
+  /* the selection toolbar is the inverse of the page: an ink stone on paper */
+  --lens-bg: #1b1a17;
+  --lens-fg: #f4f1ea;
+  --lens-mute: #a09a8e;
+  --lens-fill: rgb(244 241 234 / 0.1);
+  --lens-rule: rgb(244 241 234 / 0.13);
+
+  --good: #3d7d50;
+  --warn: #a8690f;
+}
+
+/* ── 墨 · ink ── */
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0f1012;
+  --bg-raised: #17181b;
+  --bg-sunk: #0a0b0c;
+  --bg-glass: rgb(15 16 18 / 0.74);
+  --ink: #ece7dc;
+  --ink-2: #b7b1a5;
+  --ink-3: #7e796f;
+  --ink-4: #56534c;
+  --rule: rgb(236 231 220 / 0.09);
+  --rule-strong: rgb(236 231 220 / 0.17);
+  --fill: rgb(236 231 220 / 0.055);
+  --fill-strong: rgb(236 231 220 / 0.1);
+
+  --zhu: #ff5a35;
+  --zhu-text: #ff7b5c;
+  --zhu-wash: rgb(255 90 53 / 0.1);
+  --zhu-wash-strong: rgb(255 90 53 / 0.2);
+  --zhu-on: #1a0b06;
+
+  --hl-a: 0.26;
+  --hl-a-strong: 0.44;
+  --hl-blend: screen;
+
+  --scrim: rgb(0 0 0 / 0.56);
+  --shadow-1: 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-2: 0 1px 1px rgb(0 0 0 / 0.3), 0 14px 32px -18px rgb(0 0 0 / 0.75), 0 0 0 1px rgb(236 231 220 / 0.04);
+  --shadow-3: 0 1px 1px rgb(0 0 0 / 0.4), 0 30px 70px -22px rgb(0 0 0 / 0.85), 0 0 0 1px rgb(236 231 220 / 0.06);
+  --grain: 0.07;
+  --grain-blend: soft-light;
+
+  --lens-bg: #ece7dc;
+  --lens-fg: #151412;
+  --lens-mute: #7a756b;
+  --lens-fill: rgb(21 20 18 / 0.08);
+  --lens-rule: rgb(21 20 18 / 0.13);
+
+  --good: #7fbf93;
+  --warn: #e0a94a;
+}
+
+/* ── reading size, four steps ── */
+[data-size="0"] { --read-size: 17px; }
+[data-size="1"] { --read-size: 19px; }
+[data-size="2"] { --read-size: 21px; }
+[data-size="3"] { --read-size: 23.5px; }
