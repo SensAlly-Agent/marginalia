@@ -141,7 +141,8 @@ eq("long passages go separately; the short one that follows travels with the sec
 const c8 = call(`__calls[1].messages[0].content`);
 check("context: the passages before, with the translation already given", /first of the list[\s\S]*\(already translated as: 译b6\)[\s\S]*second of the list[\s\S]*\(already translated as: 译b7\)/.test(c8.split("Translate these:")[0]), c8.split("Translate these:")[0]);
 check("context: the section heading and what comes next", /come under the heading: Part One/.test(c8) && /What comes next:\n\nSentence b-0/.test(c8), c8.slice(-300));
-check("context is cut to size", c8.split("Translate these:")[0].length < 1500 && c8.split("What comes next:")[1].length < 420);
+check("context is cut to size", c8.split("Translate these:")[0].length < 1500 && c8.split("What comes next:")[1].split("\n\n———\n\n")[0].length < 420);
+check("the request closes by naming what must not slip: all of it translated, every mark kept", /Before you reply, check two things\.[^\n]*Simplified Chinese[^\n]*another language included[^\n]*inline mark[^\n]*$/.test(c8), c8.slice(-360));
 check("a passage waits for the one before it, and is sent with that translation", /\(already translated as: 译b8\)/.test(call(`__calls[2].messages[0].content`).split("Translate these:")[0]));
 eq("everything translated", call(`__tr.count()`), { total: 8, done: 8 });
 

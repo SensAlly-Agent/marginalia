@@ -101,14 +101,21 @@ function passageMarkdown(b) {
   return b.type === "h2" ? `## ${s}` : b.type === "h3" ? `### ${s}` : b.type === "li" ? `- ${s}` : b.type === "quote" ? `> ${s}` : s;
 }
 
+// `given` and `reply` are a worked example in each direction. It shows the form of a reply and
+// the two things that slip most easily: a word that was emphasised stays emphasised, and a line
+// quoted in a third language (Latin here) is translated like everything else, its note mark kept.
 const TR_LANGUAGE = {
   zh: {
     name: "Simplified Chinese (简体中文)",
     note: "Write natural, modern written Chinese with Chinese punctuation （，。；：？！“”《》）. Put no space between Chinese characters. For a well-known person, place or work use the name Chinese readers know it by.",
+    given: "[[x1]]\nHe was not *reading* the book; he was copying it out. As the old rule has it:\n\n[[x2]]\n*Festina lente.* [2]",
+    reply: "[[x1]]\n他不是在*读*这本书，而是在抄它。正如那条古训所说：\n\n[[x2]]\n*欲速则不达。* [2]",
   },
   en: {
     name: "English",
     note: "Write natural, idiomatic English with English punctuation. For a well-known person, place or work use the name English readers know it by.",
+    given: "[[x1]]\n他不是在*读*这本书，而是在抄它。正如那条古训所说：\n\n[[x2]]\n*Festina lente.* [2]",
+    reply: "[[x1]]\nHe was not *reading* the book; he was copying it out. As the old rule has it:\n\n[[x2]]\n*Make haste slowly.* [2]",
   },
 };
 
@@ -122,13 +129,23 @@ Translate into ${to.name}.
 
 How to translate:
 1. Faithful first, then natural. Say what the author says, the way a good writer of the target language would put it. Keep the author's tone, register and figures of speech. Do not summarise, explain, soften, modernise, or add anything of your own.
-2. Stay consistent. Where you are shown how earlier passages were translated, use the same names and terms. Keep a little-known proper name in its original spelling.
-3. Keep inline marks as they are: *emphasis*, **strong**, \`code\`, [words](address). Translate the words inside them. Never translate code and never change an address.
-4. Keep each passage what it is. One that begins with ## or ### is a heading: keep that mark and keep it short, with no full stop. One that begins with - is one list item, and one that begins with > is a quotation: keep the mark.
-5. One passage in, one passage out. Never merge, split, reorder or leave out passages. Never translate what is given only as context.
+2. Translate the words in front of you, and only those. You may well recognise the work. Even so, never bring in a sentence from its original, or from a published translation of it, that is not in the passage you were given.
+3. Translate all of it. Where the author quotes a third language (a Latin tag, a line of German verse), that goes into ${to.name} with the rest: the reader does not read that language either.
+4. Stay consistent. Where you are shown how earlier passages were translated, use the same names and terms. Keep a little-known proper name in its original spelling.
+5. Carry over every inline mark: *emphasis*, **strong**, \`code\`, [words](address), and note marks such as [1]. Whatever the author emphasised is emphasised in the translation too, with the same marks round the words that translate it. Never translate code and never change an address.
+6. Keep each passage what it is. One that begins with ## or ### is a heading: keep that mark and keep it short, with no full stop. One that begins with - is one list item, and one that begins with > is a quotation: keep the mark.
+7. One passage in, one passage out. Never merge, split, reorder or leave out passages. Never translate what is given only as context.
 ${to.note}
 
-The passages to translate each begin with a tag on its own line, such as [[b12]]. Reply with the same tags in the same order, each on its own line and followed by the translation of that passage. Write nothing else: no notes, no alternatives, no original text.`;
+The passages to translate each begin with a tag on its own line, such as [[b12]]. Reply with the same tags in the same order, each on its own line and followed by the translation of that passage. Write nothing else: no notes, no alternatives, no original text.
+
+An example. Given these two passages:
+
+${to.given}
+
+the whole reply is:
+
+${to.reply}`;
 }
 
 const cutTail = (s, n) => (s.length > n ? `…${s.slice(s.length - n)}` : s);
@@ -149,6 +166,8 @@ function buildTranslateRequest(meta, items, ctx = {}, opts = {}) {
   }
   parts.push(`Translate these:\n\n${items.map((it) => `[[${it.id}]]\n${it.text}`).join("\n\n")}`);
   if (ctx.after) parts.push(`Context only, do not translate. What comes next:\n\n${ctx.after}`);
+  // Said last, where it is freshest: the two things a translator is most tempted to let slip.
+  parts.push(`Before you reply, check two things. Each tagged passage is in ${TR_LANGUAGE[lang].name} from its first word to its last, a line it quotes in another language included. And every inline mark of the original (*emphasis*, a link, a note mark such as [1]) is there, round the words that translate the marked ones.`);
   const size = items.reduce((n, it) => n + estimateTokens(it.text), 0);
   return {
     system: [translateSystem(meta, lang)],

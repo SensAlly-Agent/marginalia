@@ -12,6 +12,8 @@ async function fakeFetch(url, init = {}) {
   if (init.signal?.aborted) throw new DOMException("The operation was aborted.", "AbortError");
   const step = plan[`${method} ${url}`] || "blocked";
   if (step === "blocked") throw new TypeError("Failed to fetch");
+  // A streamed reply: the events a service sends, one frame each.
+  if (step.sse) return new Response(step.sse.map((ev) => `data: ${JSON.stringify(ev)}\n\n`).join(""), { status: 200, headers: { "content-type": "text/event-stream" } });
   return new Response(JSON.stringify(step.body), { status: step.status, headers: { "content-type": "application/json" } });
 }
 
@@ -63,5 +65,23 @@ eq("Claude out of reach: the connection, after one request", [events[0]?.code, c
 plan = { [RESPONSES]: "blocked", [MODELS]: WRONG };
 events = await ask("openai", `, signal: AbortSignal.abort()`);
 eq("stopped by the reader: no error, and no second request", [events.map((e) => e.type).join(), calls.length], ["aborted", 1]);
+
+// 7. A link in what OpenAI writes is a source only if a search was made. A translated passage
+//    keeps the links of its original, and they must come through untouched.
+const complete = (extra) => run(`completeChat({ provider: "openai", system: ["Translate."], messages: [{ role: "user", content: "..." }]${extra} })`);
+const linked = "Reading too long is sloth. See [Bacon's Essays](https://example.org/essays).";
+const written = [
+  { type: "response.output_text.delta", delta: linked.slice(0, 30) },
+  { type: "response.output_text.delta", delta: linked.slice(30) },
+  { type: "response.completed", response: { usage: { input_tokens: 40, output_tokens: 12 } } },
+];
+plan = { [RESPONSES]: { sse: written } };
+let reply = await complete("");
+eq("with no search asked for, a link is left as it was written", [reply.ok, reply.text, reply.sources.length], [true, linked, 0]);
+reply = await complete(", search: true");
+eq("with a search offered but none made, the same", [reply.text, reply.sources.length], [linked, 0]);
+plan = { [RESPONSES]: { sse: [{ type: "response.web_search_call.searching", item_id: "ws_1" }, { type: "response.output_item.done", item: { type: "web_search_call", action: { query: "bacon essays" } } }, ...written] } };
+reply = await complete(", search: true");
+eq("after a search, the link becomes a numbered source", [reply.text, reply.sources.map((s) => `${s.n} ${s.url} ${s.title}`), reply.usage?.searches], ["Reading too long is sloth. See[1].", ["1 https://example.org/essays Bacon's Essays"], 1]);
 
 done("the service layer, offline");

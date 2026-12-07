@@ -1,11 +1,15 @@
 // Live check of the wording: do the prompts get the behaviour the interface depends on?
-// Spends a few cents.   node tools/checks/prompts.live.mjs [deepseek|openai|anthropic]
+// Spends a few cents.   node tools/checks/prompts.live.mjs [deepseek|openai|anthropic] [--brief] [--only=check,ask,...]
+//   --brief   also the brief and the filing (always on for deepseek)
+//   --only=   just some of: explain, define, connect, check, ask, follow, brief, shelve
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { load, check, eq, done, ROOT } from "./harness.mjs";
 
 const provider = process.argv[2] || "deepseek";
+const only = (process.argv.find((a) => a.startsWith("--only=")) || "").slice(7).split(",").filter(Boolean);
+const wanted = (part) => !only.length || only.includes(part);
 const KEYS = { deepseek: process.env.DEEPSEEK_API_KEY || "", openai: process.env.OPENAI_API_KEY || "", anthropic: process.env.ANTHROPIC_API_KEY || "" };
 const MODELS = { deepseek: "deepseek-flash", openai: "gpt-6-luna", anthropic: process.env.MG_CLAUDE_MODEL || "claude-haiku-5-5" };
 const doc = { documentElement: { dataset: { lang: "zh" }, lang: "" }, querySelectorAll: () => [] };
@@ -47,36 +51,54 @@ if (!KEYS[provider]) {
 }
 
 // 1. Explain, in Chinese, about an English text.
+if (wanted("explain")) {
 const ex = await ask({ action: "explain", quote, from: 1, to: 1 }, { search: false });
 show("解释", ex);
 check("explain: answers in Chinese", ex.ok && cjkRatio(ex.text) > 0.5, ex.text);
 check("explain: marks the key sentence exactly once", marks(ex.text) === 1, ex.text);
 check("explain: cites a paragraph as [¶n]", /\[¶\d+\]/.test(ex.text), ex.text);
 check("explain: stays near the length asked", ex.text.length < 330, ex.text.length);
+}
 
 // 2. Define a word, in English, short.
+if (wanted("define")) {
 const df = await ask({ action: "define", quote: "erudition", from: 4, to: 4 }, { lang: "en", length: "short", search: false });
 show("Define", df);
 check("define: answers in English and briefly", df.ok && cjkRatio(df.text) < 0.05 && df.text.split(/\s+/).length < 75, df.text);
+}
 
 // 3. Related: a list whose lines start with citations.
+if (wanted("connect")) {
 const co = await ask({ action: "connect", quote, from: 1, to: 1 }, { search: false });
 show("文内关联", co);
 check("connect: several lines begin with [¶n]", (co.text.match(/^\s*(?:[-*•]|\d+[.)、])?\s*\[¶\d+\]/gm) || []).length >= 2, co.text);
+}
 
 // 4. Fact-check must search, even for something the model thinks it knows.
+if (wanted("check")) {
 const ck = await ask({ action: "check", quote: "much reading deprives the mind of all elasticity", from: 4, to: 4 }, { search: true });
 show("核查（联网）", ck);
-check("check: a search was made and sources came back", ck.ok && ck.sources.length > 0 && (ck.usage?.searches || 0) > 0, { sources: ck.sources?.length, usage: ck.usage });
-check("check: citations in the answer match the sources", [...ck.text.matchAll(/\[(\d+)\]/g)].every((m) => ck.sources.some((s) => s.n === +m[1])) && /\[\d+\]/.test(ck.text), ck.text);
-check("check: reports present-day evidence, not the text", /今|现|研究|证据|目前|当代/.test(ck.text), ck.text);
+check("check: a search was made and sources came back", ck.ok && ck.sources.length > 0 && (ck.usage?.searches || 0) > 0, { sources: ck.sources?.length, usage: ck.usage, error: ck.error });
+const said = ck.text || "";
+check("check: citations in the answer match the sources", [...said.matchAll(/\[(\d+)\]/g)].every((m) => ck.sources.some((s) => s.n === +m[1])) && /\[\d+\]/.test(said), said);
+check("check: reports present-day evidence, not the text", /今|现|研究|证据|目前|当代/.test(said), said);
+// A phrase quoted from a page in its own language is one thing; a note that is half in that language is another.
+check("check: written in Chinese for the most part, whatever language the pages it found were in", cjkRatio(said.replace(/\[[^\]]*\]/g, "")) > 0.55, said);
+// Models differ here from one run to the next: most mark the verdict, some set it in bold instead.
+// The page copes with either (it falls back on the opening sentence), so two marks is the failure.
+check("check: no more than one sentence is marked as the key", marks(said) <= 1, said);
+console.log(`    ${marks(said) === 1 ? "the verdict is marked as the key sentence" : "note: the verdict was not marked with == this time"}`);
+}
 
 // 5. An ordinary question with search offered should NOT search for what the text says.
+if (wanted("ask")) {
 const nq = await ask({ action: "ask", quote, from: 1, to: 1, question: "作者在这里用图书馆比喻什么？" }, { search: true });
 show("普通提问（提供搜索）", nq);
 check("ask: no search for what the text itself says", (nq.usage?.searches || 0) === 0, nq.usage);
+}
 
 // 6. A whole-text question and a follow-up that only makes sense with the first answer in view.
+if (wanted("follow")) {
 const w1 = await ask({ action: "ask", at: 1, question: "这篇文章的核心论点是什么？" }, { search: false });
 const w2 = await ask({ action: "ask", at: 1, question: "这篇文章的核心论点是什么？" }, { search: false, length: "short" }, [
   { role: "assistant", content: w1.text },
@@ -84,8 +106,9 @@ const w2 = await ask({ action: "ask", at: 1, question: "这篇文章的核心论
 ]);
 show("追问", w2);
 check("follow-up: uses the earlier answer", w2.ok && w2.text.replace(/==|\[¶\d+\]|\s/g, "").length < 70, w2.text);
+}
 
-if (provider === "deepseek" || process.argv.includes("--brief")) {
+if ((provider === "deepseek" || process.argv.includes("--brief")) && wanted("brief")) {
   // 7. The brief.
   const br = await run(`(async () => { const t0 = performance.now(); const r = await completeJSON(buildBriefRequest(DOC, { lang: "zh" })); return { ok: r.ok, error: r.error, usage: r.usage, raw: r.data, data: r.ok ? cleanBrief(r.data, DOC) : null, ms: Math.round(performance.now() - t0) }; })()`);
   console.log(`  简报 (${br.ms}ms, ${JSON.stringify(br.usage)}):`);
@@ -100,11 +123,14 @@ if (provider === "deepseek" || process.argv.includes("--brief")) {
   check("brief: every claim cites a real paragraph", br.ok && br.data.claims.every((c) => c.cite >= 1 && c.cite <= 67), br.data?.claims);
   check("brief: sections start at the first paragraph and rise", br.ok && br.data.sections[0].start === 1 && br.data.sections.every((s, i, a) => i === 0 || s.start > a[i - 1].start), br.data?.sections);
   check("brief: has at least one caveat", br.ok && br.data.caveats.length >= 1, br.data?.caveats);
+}
 
+if ((provider === "deepseek" || process.argv.includes("--brief")) && wanted("shelve")) {
   // 8. Filing: a topic and tags; and a title when the text has none.
   const sh = await run(`(async () => { const input = { title: SAMPLE.title, author: SAMPLE.author, excerpt: excerptOf(SAMPLE.blocks) }; const r = await completeJSON(buildShelveRequest(input, { lang: "zh" })); return r.ok ? cleanShelving(r.data, input) : r; })()`);
   console.log(`  归类：${JSON.stringify(sh)}`);
-  check("shelve: files philosophy with tags", sh.topic === "philosophy" && sh.tags.length >= 1, sh);
+  // An essay by a philosopher on reading and thinking sits as well under one as under the other.
+  check("shelve: files it under philosophy or learning, with tags", ["philosophy", "learning"].includes(sh.topic) && sh.tags.length >= 1, sh);
   const st = await run(`(async () => { const input = { excerpt: "读书足以怡情，足以傅彩，足以长才。其怡情也，最见于独处幽居之时；其傅彩也，最见于高谈阔论之中；其长才也，最见于处世判事之际。练达之士虽能分别处理细事或一一判别枝节，然纵观统筹、全局策划，则舍好学深思者莫属。", needTitle: true }; const r = await completeJSON(buildShelveRequest(input, { lang: "zh" })); return r.ok ? cleanShelving(r.data, input) : r; })()`);
   console.log(`  无标题文章：${JSON.stringify(st)}`);
   check("shelve: proposes a title in the text's language", typeof st.title === "string" && /[一-鿿]/.test(st.title) && st.title.length <= 20, st);

@@ -106,6 +106,8 @@ A push to `main` builds the file, runs the browser-free checks and publishes the
 
 Built for and tested in Chrome on macOS. It should work in any current Chromium browser; Safari and Firefox are untested. PDFs, importing by address, read-aloud and syncing between devices are deliberately left out.
 
+Answers and translation were checked against each service with the model the app picks for it. The smallest models keep to the finer rules less reliably: one was seen to leave a line quoted in a third language untranslated, and to quote a web page in the page's own language.
+
 ## Credits
 
 The idea of asking about a line and getting a cited answer in the margin comes from [Nutlope/gloss](https://github.com/Nutlope/gloss), a Next.js app that runs on a server. Marginalia is a separate implementation, written after studying gloss, as a single file that needs no server. It keeps gloss's choice of sample essays and some of its vocabulary (a note is still called a gloss in the source); the code is its own.

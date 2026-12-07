@@ -10,7 +10,11 @@ import { load, check, done, ROOT } from "./harness.mjs";
 
 const which = process.argv[2] || "all";
 const KEYS = { deepseek: process.env.DEEPSEEK_API_KEY || "", openai: process.env.OPENAI_API_KEY || "", anthropic: process.env.ANTHROPIC_API_KEY || "" };
-const MODELS = { deepseek: "deepseek-flash", openai: "gpt-6-luna", anthropic: process.env.MG_CLAUDE_MODEL || "claude-haiku-5-5" };
+// Each service is checked with the model the app chooses for it. For Claude that matters: the
+// smallest model, at the low effort translation asks for, was seen to leave a line quoted in a
+// third language as it stood and to drop emphasis, where the default model does neither.
+// MG_CLAUDE_MODEL tries another.
+const MODELS = { deepseek: "deepseek-flash", openai: "gpt-6-luna", anthropic: process.env.MG_CLAUDE_MODEL || "claude-opus-5-5" };
 
 const { ctx, run } = load(
   ["util.js", "article.js", "providers.js", "translate.js"],
@@ -85,6 +89,9 @@ for (const provider of ["deepseek", "openai", "anthropic"]) {
   const got = Object.values(c).filter(Boolean);
   check(`${name}: into English: everything comes back`, got.length === ids.length && got.every((s) => s.status === "done"), Object.entries(c).map(([k, s]) => k + ":" + s?.status));
   check(`${name}: into English: in English`, got.every((s) => latin(s.text) >= 2 && han(s.text) === 0), got.map((s) => s.text.slice(0, 50)));
+  // The Chinese is Bacon's "Of Studies" in translation. A model that knows the essay may put back
+  // its best-known line, which this passage does not contain.
+  check(`${name}: into English: only what the passage says, nothing recalled from the original essay`, !/full man|ready man|exact man/i.test(got[0]?.text || ""), got[0]?.text);
   const types = run(`__zh.blocks.map((x) => x.type)`);
   const at = (type) => got[types.indexOf(type)]?.text || "";
   check(`${name}: a heading stays a short heading, without its mark`, at("h2").length > 3 && at("h2").length < 60 && !/^#|[.。]$/.test(at("h2")), at("h2"));

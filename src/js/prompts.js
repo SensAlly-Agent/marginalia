@@ -127,10 +127,10 @@ const LANGUAGE_NOTES = {
 
 const todayNote = (now = new Date()) => `Today is ${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}.`;
 
-const SEARCH_NOTE = "A web search tool is available to you. Reach for it when the answer depends on facts the text cannot supply: the identity of a person, organisation, place, work or event it mentions, or the present state of something that has moved on since it was written. What the text says, and what an ordinary word means, need no search. Search before you begin writing, never midway. Cite what you find in the form the search tool gives you, and present it as coming from outside the text.";
+const SEARCH_NOTE = "A web search tool is available to you. Reach for it when the answer depends on facts the text cannot supply: the identity of a person, organisation, place, work or event it mentions, or the present state of something that has moved on since it was written. What the text says, and what an ordinary word means, need no search. Search before you begin writing, never midway. Cite what you find in the form the search tool gives you, and present it as coming from outside the text. Report what a page says in the language of the note, whatever language the page is in. What you write after a search is still a note and keeps to every rule above.";
 
 /** Models skip a search when they believe they already know. For a fact-check, belief is the thing being tested. */
-const SEARCH_MUST = "For this task you must run a web search before you answer, even if you think you already know. Report what the sources say today.";
+const SEARCH_MUST = "For this task you must run a web search before you answer, even if you think you already know. Report what the sources say today. The result is still a note: open with the verdict, and wrap the one sentence that carries it in ==double equals signs== (those marks, not bold).";
 const SEARCH_NONE = "You cannot look anything up here. Answer from what you know, say how sure you are, and name anything you could not verify.";
 
 /**

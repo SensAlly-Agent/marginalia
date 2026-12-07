@@ -410,8 +410,11 @@ async function* openaiStream(req) {
   }
   if (req.signal?.aborted) return yield { type: "aborted" };
 
-  // The answer carries its sources as inline links; turn them into the same numbered marks as everywhere else.
-  const cited = linksToCitations(text, sources);
+  // After a search the answer carries its sources as inline links; they become the same numbered
+  // marks as everywhere else. With no search, a link is part of what was written (a translated
+  // passage keeps the links of its original) and is left exactly as it is.
+  const searched = req.search && (searching.size > 0 || sources.list.length > 0);
+  const cited = searched ? linksToCitations(text, sources) : text;
   if (cited !== text) {
     text = cited;
     yield { type: "sources", sources: sources.snapshot() };
