@@ -120,7 +120,7 @@ eq("settings open on the service section", await p.eval(`[...document.querySelec
 eq("an unknown service falls back to the first one", await p.app(`SETTINGS.provider`), "deepseek");
 eq("no key yet", await p.eval(`document.querySelector(".svc-status").textContent`), "尚未连接");
 const searchHint = await p.eval(`[...document.querySelectorAll(".set-row")].find(r => r.querySelector(".set-label")?.textContent === "联网搜索")?.querySelector(".set-hint")?.textContent || ""`);
-check("the note on web search says it uses more Token, the word left as it is in Chinese", / Token。$/.test(searchHint) && !searchHint.includes("词元"), searchHint);
+check("the note on web search says it uses more Tokens, the word left as it is in Chinese", / Tokens。$/.test(searchHint) && !searchHint.includes("词元"), searchHint);
 await shot("h5-settings.png");
 await p.clickOn(".svc-key");
 await p.type("sk-not-a-real-key");

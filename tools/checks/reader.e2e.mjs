@@ -48,7 +48,8 @@ const fin = await p.eval(`(() => { const g = document.querySelector(".gloss.is-o
 eq("key sentence is marked", fin.key, "知识的价值不在数量，而在是否经过自己的整理");
 eq("paragraph citations are live marks", fin.cites, ["¶1", "¶3", "¶12"]);
 eq("list drawn, no raw marks left", [fin.items, fin.raw], [2, false]);
-check("what the answer used is counted in Token, the word left as it is in Chinese", /^\d+(\.\d)?k? Token$/.test(fin.usage), fin.usage);
+check("what the answer used is counted in Tokens, the word left as it is in Chinese", /^\d+(\.\d)?k? Tokens$/.test(fin.usage), fin.usage);
+eq("the word takes its s for any count but one, in both languages", await p.app(`(() => { const say = (n) => usageLabel({ input: n, output: 0 }).textContent; const zh = [say(0), say(1), say(2), say(8123)]; const was = LANG; LANG = "en"; const en = [say(1), say(2)]; LANG = was; return [...zh, ...en]; })()`), ["0 Tokens", "1 Token", "2 Tokens", "8.1k Tokens", "1 token", "2 tokens"]);
 check("note is level with its passage", await p.eval(`(() => { const g = document.querySelector(".gloss.is-open").getBoundingClientRect(); const m = document.querySelector(".mk-gloss").getBoundingClientRect(); return Math.abs(g.top - m.top) < 14; })()`));
 await p.sleep(300);
 await shot("r4-answer.png");

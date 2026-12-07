@@ -296,7 +296,8 @@ function sourcesList(sources) {
 /* ── usage ── */
 
 L({
-  "usage.tokens": ["{n} Token", "{n} tokens"],
+  "usage.tokens": ["{n} Tokens", "{n} tokens"],
+  "usage.token": ["{n} Token", "{n} token"],
   "usage.detail": ["输入 {input}（其中 {cached} 来自缓存），输出 {output}", "{input} in ({cached} from cache), {output} out"],
   "usage.searches": ["，联网搜索 {n} 次", ", {n} web searches"],
 });
@@ -306,7 +307,7 @@ function usageLabel(usage) {
   if (!usage) return null;
   const total = (usage.input || 0) + (usage.output || 0);
   const k = (n) => (n >= 1000 ? `${(n / 1000).toFixed(n >= 10000 ? 0 : 1).replace(/\.0$/, "")}k` : String(n));
-  const el = h("span.usage.num", t("usage.tokens", { n: k(total) }));
+  const el = h("span.usage.num", t(total === 1 ? "usage.token" : "usage.tokens", { n: k(total) }));
   el.dataset.tip = t("usage.detail", { input: (usage.input || 0).toLocaleString(), cached: (usage.cached || 0).toLocaleString(), output: (usage.output || 0).toLocaleString() }) + (usage.searches ? t("usage.searches", { n: usage.searches }) : "");
   return el;
 }
