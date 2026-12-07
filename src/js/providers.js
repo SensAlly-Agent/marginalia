@@ -432,6 +432,16 @@ const ANTHROPIC_VERSION = "2026-10-21";
 const claudeTakesEffort = (m) => !/(claude-3|haiku-4|sonnet-4-5|opus-4-[015](?!\d)|sonnet-4-0|opus-4-0)/.test(m);
 /** Models that take the current web search tool; the rest get the earlier one. */
 const claudeNewSearch = (m) => /(fable|mythos|opus-(4-[6-9]|[5-9])|sonnet-(4-6|[5-9]))/.test(m);
+/**
+ * How long a model looks before it writes. The larger models answer well at "low", and take
+ * "medium" for the brief. The smallest one runs at "medium" throughout, a level found by trying
+ * them all against the real service: at "low" it broke the finer rules (a quoted line left in
+ * its own language, its own second thoughts written into a translation); at "medium" it kept
+ * every one for a second or so more; at "max" it kept them too, but took minutes over each
+ * answer and cost more than the next model up does at "low".
+ */
+const claudeThinksMore = (m) => claudeTakesEffort(m) && /haiku/.test(m);
+const claudeEffort = (m, think) => (think || claudeThinksMore(m) ? "medium" : "low");
 /** Models that can hand a declined request to another model on the server. */
 const claudeFallback = (m) => /^claude-(fable-5-[12]|opus-5|sonnet-5-5)/.test(m);
 
@@ -440,8 +450,12 @@ async function* anthropicStream(req) {
   // The text being read goes first and is marked cacheable: every follow-up on the same text reads it at the cached rate.
   const system = [{ type: "text", text: doc, cache_control: { type: "ephemeral" } }, ...notes.map((text) => ({ type: "text", text }))];
   const headers = { "x-api-key": req.key, "anthropic-version": ANTHROPIC_VERSION, "anthropic-dangerous-direct-browser-access": "true" };
-  const body = { model: req.model, max_tokens: req.maxTokens, stream: true, system, messages: req.messages.map(({ role, content }) => ({ role, content })) };
-  if (claudeTakesEffort(req.model)) body.output_config = { effort: req.think ? "medium" : "low" };
+  // Thinking is spent from the same allowance as the answer. A model asked to think more is
+  // given twice the room, and never so little that the thinking alone could use it up: a
+  // model that thinks its allowance away stops before it has written a word.
+  const maxTokens = claudeThinksMore(req.model) ? Math.max(4000, req.maxTokens * 2) : req.maxTokens;
+  const body = { model: req.model, max_tokens: maxTokens, stream: true, system, messages: req.messages.map(({ role, content }) => ({ role, content })) };
+  if (claudeTakesEffort(req.model)) body.output_config = { effort: claudeEffort(req.model, req.think) };
   if (req.search) {
     // Called directly, not through code execution: measured at about a third of the wait, and each
     // claim comes back tied to the page that supports it.
@@ -565,7 +579,8 @@ async function* anthropicStream(req) {
 
   if (stop === "refusal" && !text.trim()) throw new ProviderError("refused");
   yield { type: "usage", usage };
-  if (!text.trim()) throw new ProviderError("empty");
+  // Nothing written, and the allowance spent: it went on thinking.
+  if (!text.trim()) throw new ProviderError(stop === "max_tokens" ? "only-thinking" : "empty");
   yield { type: "done", truncated: stop === "max_tokens" };
 }
 
@@ -622,7 +637,7 @@ async function completeChat(req) {
     else if (ev.type === "sources") sources = ev.sources;
     else if (ev.type === "usage") usage = ev.usage;
     else if (ev.type === "done") truncated = !!ev.truncated;
-    else if (ev.type === "error") return { ok: false, error: ev };
+    else if (ev.type === "error") return { ok: false, error: ev, usage };
     else if (ev.type === "aborted") return { ok: false, aborted: true };
   }
   return { ok: true, text, sources, usage, truncated };

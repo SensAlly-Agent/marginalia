@@ -106,7 +106,7 @@ A push to `main` builds the file, runs the browser-free checks and publishes the
 
 Built for and tested in Chrome on macOS. It should work in any current Chromium browser; Safari and Firefox are untested. PDFs, importing by address, read-aloud and syncing between devices are deliberately left out.
 
-Answers and translation were checked against each service with the model the app picks for it. The smallest models keep to the finer rules less reliably: one was seen to leave a line quoted in a third language untranslated, and to quote a web page in the page's own language.
+Answers and translation were checked against each service with the model the app picks for it, and on Claude with Sonnet and Haiku as well. Haiku is run at medium effort, the level at which it kept every rule of translation (at low it did not, and at its highest it took minutes over each answer). One fault remains with it: after a web search it sometimes pastes a sentence from a page, in the page's own language, into the note.
 
 ## Credits
 

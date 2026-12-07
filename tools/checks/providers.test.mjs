@@ -5,10 +5,12 @@ import { load, check, eq, done } from "./harness.mjs";
 // A stand-in for the browser's fetch. `plan` says what each address does:
 // "blocked" (the page may not read the reply, as with a cross-origin refusal) or a reply.
 const calls = [];
+const bodies = [];
 let plan = {};
 async function fakeFetch(url, init = {}) {
   const method = init.method || "GET";
   calls.push(`${method} ${url}`);
+  if (init.body) bodies.push(JSON.parse(init.body));
   if (init.signal?.aborted) throw new DOMException("The operation was aborted.", "AbortError");
   const step = plan[`${method} ${url}`] || "blocked";
   if (step === "blocked") throw new TypeError("Failed to fetch");
@@ -83,5 +85,51 @@ eq("with a search offered but none made, the same", [reply.text, reply.sources.l
 plan = { [RESPONSES]: { sse: [{ type: "response.web_search_call.searching", item_id: "ws_1" }, { type: "response.output_item.done", item: { type: "web_search_call", action: { query: "bacon essays" } } }, ...written] } };
 reply = await complete(", search: true");
 eq("after a search, the link becomes a numbered source", [reply.text, reply.sources.map((s) => `${s.n} ${s.url} ${s.title}`), reply.usage?.searches], ["Reading too long is sloth. See[1].", ["1 https://example.org/essays Bacon's Essays"], 1]);
+
+// 8. How hard each Claude model is asked to think. The smallest is asked for more than the
+//    others, and given room for it: thinking is spent from the same allowance as the answer.
+const MESSAGES = "POST https://api.anthropic.com/v1/messages";
+plan = {
+  [MESSAGES]: {
+    sse: [
+      { type: "message_start", message: { usage: { input_tokens: 30 } } },
+      { type: "content_block_start", index: 0, content_block: { type: "text", text: "" } },
+      { type: "content_block_delta", index: 0, delta: { type: "text_delta", text: "Done." } },
+      { type: "content_block_stop", index: 0 },
+      { type: "message_delta", delta: { stop_reason: "end_turn" }, usage: { output_tokens: 3 } },
+      { type: "message_stop" },
+    ],
+  },
+};
+const sentFor = async (model, extra = "") => {
+  bodies.length = 0;
+  const r = await run(`completeChat({ provider: "anthropic", model: ${JSON.stringify(model)}, system: ["The text."], messages: [{ role: "user", content: "hi" }], maxTokens: 400${extra} })`);
+  return { ok: r.ok, text: r.text, effort: bodies[0]?.output_config?.effort, room: bodies[0]?.max_tokens, fallbacks: bodies[0]?.fallbacks };
+};
+eq("the smallest Claude model answers at medium effort, with room for the thinking", await sentFor("claude-haiku-5-5"), { ok: true, text: "Done.", effort: "medium", room: 4000 });
+bodies.length = 0;
+await run(`completeChat({ provider: "anthropic", model: "claude-haiku-5-5", system: ["The text."], messages: [{ role: "user", content: "hi" }], maxTokens: 8000 })`);
+eq("twice the room when more was asked for to begin with", bodies[0]?.max_tokens, 16000);
+eq("the same level for the brief, which asks for thought anyway", (await sentFor("claude-haiku-5-5", ", think: true")).effort, "medium");
+eq("the default model answers at low effort, in the room it was given", await sentFor("claude-opus-5-5"), { ok: true, text: "Done.", effort: "low", room: 400, fallbacks: "default" });
+eq("and takes medium for the brief", (await sentFor("claude-opus-5-5", ", think: true")).effort, "medium");
+eq("the middle model likewise", [(await sentFor("claude-sonnet-5-5")).effort, (await sentFor("claude-sonnet-5-5", ", think: true")).effort], ["low", "medium"]);
+eq("an old small model that takes no effort setting is sent none, and keeps its own allowance", await sentFor("claude-haiku-4-5"), { ok: true, text: "Done.", room: 400 });
+
+// 9. A model that thinks its whole allowance away has written nothing. The reader is told that,
+//    and what it cost is still counted.
+plan = {
+  [MESSAGES]: {
+    sse: [
+      { type: "message_start", message: { usage: { input_tokens: 30 } } },
+      { type: "content_block_start", index: 0, content_block: { type: "thinking", thinking: "" } },
+      { type: "content_block_stop", index: 0 },
+      { type: "message_delta", delta: { stop_reason: "max_tokens" }, usage: { output_tokens: 128000 } },
+      { type: "message_stop" },
+    ],
+  },
+};
+const spent = await run(`completeChat({ provider: "anthropic", model: "claude-haiku-5-5", system: ["The text."], messages: [{ role: "user", content: "hi" }] })`);
+eq("all thought and no answer is reported as that, with the tokens it used", [spent.ok, spent.error?.code, spent.usage?.output], [false, "only-thinking", 128000]);
 
 done("the service layer, offline");

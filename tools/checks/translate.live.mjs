@@ -57,7 +57,9 @@ const han = (s) => (s.match(/[一-鿿]/g) || []).length;
 const latin = (s) => (s.match(/[A-Za-z]+/g) || []).length;
 
 /** Runs the real queue over some passages and waits for it to finish. */
-async function translate(articleVar, lang, ids, ms = 120000) {
+// MG_WAIT_MS: how long to wait for one set of passages. Two minutes is plenty unless a model
+// has been set to think at length before it writes.
+async function translate(articleVar, lang, ids, ms = Number(process.env.MG_WAIT_MS) || 120000) {
   run(`globalThis.__tr = createTranslator({ article: ${articleVar}, ix: indexArticle(${articleVar}), lang: ${JSON.stringify(lang)} }); __tr.want(${JSON.stringify(ids)});`);
   const end = Date.now() + ms;
   for (;;) {
