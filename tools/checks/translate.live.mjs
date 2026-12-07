@@ -42,8 +42,15 @@ run(`var __log = [];
 
 const sample = JSON.parse(readFileSync(join(ROOT, "src/content/01-on-thinking-for-oneself.json"), "utf8"));
 ctx.__en = sample;
+// Two Chinese texts for an English reader. The first was written for this check, so no model can
+// have read it: what comes back is translation and nothing else, and its marks can be judged.
+// The second is two paragraphs of Bacon's "Of Studies" in Chinese, which every model has read in
+// English: it shows whether a model translates what is in front of it or recites what it remembers.
 ctx.__zh = run(`textToArticle(${JSON.stringify(
-  "论读书\n\n读书足以怡情，足以傅彩，足以长才。其怡情也，最见于独处幽居之时；其傅彩也，最见于高谈阔论之中；其长才也，最见于处世判事之际。\n\n## 读书之法\n\n读书费时过多易惰，文采藻饰太盛则矫，*全凭条文断事*乃学究故态。详见[《培根随笔》](https://example.org/essays)。\n\n- 有一技之长者鄙读书\n- 无知者羡读书\n- 唯明智之士用读书\n\n> 书籍好比食物，有些只须浅尝，有些可以吞下，只有少数需要咀嚼消化。"
+  "改稿的三件事\n\n写文章的人常以为，文章好不好全看词藻。其实一篇文章站得住，靠的是三件事：想清楚，说明白，删干净。\n\n## 删的功夫\n\n初稿写得太满是懒，修辞堆得太多是装，*全凭感觉下笔*则是新手的通病。详见[《改稿手记》](https://example.org/notes)。\n\n- 先写给自己看\n- 再改给别人看\n- 最后删到不能再删\n\n> 好文章不是写出来的，是改出来的。"
+)}, { origin: "paste", author: "佚名" })`);
+ctx.__bacon = run(`textToArticle(${JSON.stringify(
+  "论读书\n\n读书足以怡情，足以傅彩，足以长才。其怡情也，最见于独处幽居之时；其傅彩也，最见于高谈阔论之中；其长才也，最见于处世判事之际。\n\n读书费时过多易惰，文采藻饰太盛则矫，全凭条文断事乃学究故态。"
 )}, { origin: "paste", author: "培根" })`);
 
 const han = (s) => (s.match(/[一-鿿]/g) || []).length;
@@ -89,16 +96,23 @@ for (const provider of ["deepseek", "openai", "anthropic"]) {
   const got = Object.values(c).filter(Boolean);
   check(`${name}: into English: everything comes back`, got.length === ids.length && got.every((s) => s.status === "done"), Object.entries(c).map(([k, s]) => k + ":" + s?.status));
   check(`${name}: into English: in English`, got.every((s) => latin(s.text) >= 2 && han(s.text) === 0), got.map((s) => s.text.slice(0, 50)));
-  // The Chinese is Bacon's "Of Studies" in translation. A model that knows the essay may put back
-  // its best-known line, which this passage does not contain.
-  check(`${name}: into English: only what the passage says, nothing recalled from the original essay`, !/full man|ready man|exact man/i.test(got[0]?.text || ""), got[0]?.text);
+
   const types = run(`__zh.blocks.map((x) => x.type)`);
   const at = (type) => got[types.indexOf(type)]?.text || "";
   check(`${name}: a heading stays a short heading, without its mark`, at("h2").length > 3 && at("h2").length < 60 && !/^#|[.。]$/.test(at("h2")), at("h2"));
   check(`${name}: list items stay separate, without their marks`, types.map((t, i) => (t === "li" ? got[i].text : null)).filter(Boolean).every((s) => s.length > 5 && s.length < 120 && !/^[-*•]/.test(s)), types.map((t, i) => (t === "li" ? got[i].text : null)).filter(Boolean));
   check(`${name}: a quotation comes back without its mark`, at("quote").length > 20 && !/^>/.test(at("quote")), at("quote"));
   const marked = got[types.indexOf("h2") + 1]?.text || "";
-  check(`${name}: emphasis and the link are kept, the address untouched`, run(`(() => { const r = inlineRuns(${JSON.stringify(marked)}); return r.some((x) => x.em) && r.some((x) => x.href === "https://example.org/essays"); })()`), marked);
+  check(`${name}: emphasis and the link are kept, the link's words translated, its address untouched`, run(`(() => { const r = inlineRuns(${JSON.stringify(marked)}); return r.some((x) => x.em) && r.some((x) => x.href === "https://example.org/notes"); })()`) && han(marked) === 0, marked);
+
+  // 3. A famous essay coming back into the language it was written in. Using the original's own
+  //    words for what the passage says is a good translation; adding its best-known line, which
+  //    these two paragraphs do not contain, is not.
+  const baconIds = run(`__bacon.blocks.map((x) => x.id)`);
+  const d = Object.values(await translate("__bacon", "en", baconIds)).filter(Boolean);
+  const recited = d.map((s) => s.text || "").join(" ");
+  check(`${name}: a well-known essay: both paragraphs come back, in English`, d.length === baconIds.length && d.every((s) => s.status === "done" && latin(s.text) > 8 && han(s.text) === 0), d.map((s) => (s.text || "").slice(0, 60)));
+  check(`${name}: a well-known essay: only what the passage says, nothing recited from memory`, !/full man|ready man|exact man|crafty men|simple men|wise men/i.test(recited), recited);
 
   const log = run(`__log.map((r) => ({ first: Math.round(r.first), end: Math.round(r.end), input: r.usage?.input || 0, cached: r.usage?.cached || 0, output: r.usage?.output || 0, error: r.error }))`);
   check(`${name}: no request failed`, log.every((r) => !r.error), log.filter((r) => r.error));

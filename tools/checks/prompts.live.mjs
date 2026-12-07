@@ -32,6 +32,8 @@ const ask = async (thread, opts = {}, history = []) => {
 const show = (label, r) => console.log(`  ${label} (${r.ms}ms${r.usage ? `, 输入 ${r.usage.input}/缓存 ${r.usage.cached}/输出 ${r.usage.output}` : ""}):\n    ${(r.text || JSON.stringify(r.error)).replace(/\n+/g, "\n    ").slice(0, 520)}`);
 const cjkRatio = (s) => (s.match(/[一-鿿]/g) || []).length / Math.max(1, s.replace(/\s/g, "").length);
 const marks = (s) => (s.match(/==[^=]+==/g) || []).length;
+/** A half-width comma, colon or semicolon standing between two Chinese characters. */
+const halfWidth = (s) => (String(s || "").match(/[一-鿿][,;:](?=[一-鿿])/g) || []).length;
 
 console.log(`\n── ${provider} (${MODELS[provider]}) ──`);
 const quote = "A library may be very large; but if it is in disorder, it is not so useful as one that is small but well arranged.";
@@ -58,6 +60,7 @@ check("explain: answers in Chinese", ex.ok && cjkRatio(ex.text) > 0.5, ex.text);
 check("explain: marks the key sentence exactly once", marks(ex.text) === 1, ex.text);
 check("explain: cites a paragraph as [¶n]", /\[¶\d+\]/.test(ex.text), ex.text);
 check("explain: stays near the length asked", ex.text.length < 330, ex.text.length);
+check("explain: punctuated as Chinese, not with half-width marks", halfWidth(ex.text) === 0, ex.text);
 }
 
 // 2. Define a word, in English, short.
@@ -123,6 +126,7 @@ if ((provider === "deepseek" || process.argv.includes("--brief")) && wanted("bri
   check("brief: every claim cites a real paragraph", br.ok && br.data.claims.every((c) => c.cite >= 1 && c.cite <= 67), br.data?.claims);
   check("brief: sections start at the first paragraph and rise", br.ok && br.data.sections[0].start === 1 && br.data.sections.every((s, i, a) => i === 0 || s.start > a[i - 1].start), br.data?.sections);
   check("brief: has at least one caveat", br.ok && br.data.caveats.length >= 1, br.data?.caveats);
+  check("brief: punctuated as Chinese, not with half-width marks", br.ok && halfWidth([br.data.gist, ...br.data.claims.map((c) => c.text), ...br.data.caveats.map((c) => c.text)].join("\n")) === 0, br.data?.gist);
 }
 
 if ((provider === "deepseek" || process.argv.includes("--brief")) && wanted("shelve")) {

@@ -1,7 +1,7 @@
 // Small tools everything else stands on. No framework: the page is built with h(), state changes
 // travel over one event bus, and each part of the interface updates only what it owns.
 
-const APP = { name: "Marginalia", nameZh: "眉批", version: "1.0.1", ns: "marginalia" };
+const APP = { name: "Marginalia", nameZh: "眉批", version: "1.0.2", ns: "marginalia" };
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));

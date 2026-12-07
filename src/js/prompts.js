@@ -121,7 +121,7 @@ const LENGTH_NOTES = {
 const isLength = (v) => v === "short" || v === "normal" || v === "long";
 
 const LANGUAGE_NOTES = {
-  zh: 'Write the note in Simplified Chinese (简体中文), in natural written Chinese with Chinese punctuation. Keep the citation marks exactly as [¶n]. Quote the text in its own language. For "outside the text", write 文本之外.',
+  zh: 'Write the note in Simplified Chinese (简体中文), in natural written Chinese. Punctuate it as Chinese is punctuated, with the full-width marks （，。；：？！“”）, never with the half-width comma, colon or semicolon of English. Keep the citation marks exactly as [¶n]. Quote the text in its own language. For "outside the text", write 文本之外.',
   en: "Write the note in English. Keep the citation marks exactly as [¶n]. Quote the text in its own language.",
 };
 
@@ -170,7 +170,7 @@ What each part holds:
 - Inside the strings, write no ==marks== and no [¶n].`;
 
 const BRIEF_LANGUAGE = {
-  zh: "Write every string in Simplified Chinese (简体中文). Section titles: four to ten Chinese characters.",
+  zh: "Write every string in Simplified Chinese (简体中文), punctuated with the full-width marks （，。；：）, never the half-width ones of English. Section titles: four to ten Chinese characters.",
   en: "Write every string in English. Section titles in sentence case.",
 };
 

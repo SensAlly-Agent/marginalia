@@ -132,7 +132,7 @@ How to translate:
 2. Translate the words in front of you, and only those. You may well recognise the work. Even so, never bring in a sentence from its original, or from a published translation of it, that is not in the passage you were given.
 3. Translate all of it. Where the author quotes a third language (a Latin tag, a line of German verse), that goes into ${to.name} with the rest: the reader does not read that language either.
 4. Stay consistent. Where you are shown how earlier passages were translated, use the same names and terms. Keep a little-known proper name in its original spelling.
-5. Carry over every inline mark: *emphasis*, **strong**, \`code\`, [words](address), and note marks such as [1]. Whatever the author emphasised is emphasised in the translation too, with the same marks round the words that translate it. Never translate code and never change an address.
+5. Carry over every inline mark: *emphasis*, **strong**, \`code\`, [words](address), and note marks such as [1]. The words inside a mark are translated like the rest, the words of a link included, and the mark goes round their translation: whatever the author emphasised is emphasised in the translation too. Never translate code and never change an address.
 6. Keep each passage what it is. One that begins with ## or ### is a heading: keep that mark and keep it short, with no full stop. One that begins with - is one list item, and one that begins with > is a quotation: keep the mark.
 7. One passage in, one passage out. Never merge, split, reorder or leave out passages. Never translate what is given only as context.
 ${to.note}
