@@ -5,6 +5,7 @@
 import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
+import vm from "node:vm";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const src = (p) => join(ROOT, "src", p);
@@ -62,6 +63,10 @@ export function build({ strict = false, quiet = false } = {}) {
   const css = take("css", CSS);
   const js = take("js", JS);
   if (strict && missing.length) throw new Error(`missing sources: ${missing.join(", ")}`);
+  // Everything shares one scope, so one slip of syntax anywhere stops the whole page. A strict
+  // build reads the joined script as code (without running it) and refuses to write a page
+  // that would not start. The error names the line; the banner above it names the file.
+  if (strict) new vm.Script(`(() => {\n"use strict";\n${js}\n})();`, { filename: "Marginalia.js" });
 
   const contentDir = src("content");
   const samples = existsSync(contentDir)
