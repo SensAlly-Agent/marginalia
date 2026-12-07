@@ -146,7 +146,8 @@ function buildRequest(doc, thread, history = [], opts = {}) {
   let opening = firstTurn(thread);
   if (thread.action === "check") opening += `\n\n${opts.search ? SEARCH_MUST : SEARCH_NONE}`;
   const later = history.map(({ role, content }) => ({ role, content }));
-  return { system: [systemFor(doc), notes.join("\n")], messages: [{ role: "user", content: opening }, ...later], search: !!opts.search };
+  // `lang` is not sent anywhere: it tells the service layer which language the note is in.
+  return { system: [systemFor(doc), notes.join("\n")], messages: [{ role: "user", content: opening }, ...later], search: !!opts.search, lang };
 }
 
 /* ── the brief ── */

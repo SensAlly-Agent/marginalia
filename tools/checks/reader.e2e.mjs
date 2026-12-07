@@ -90,7 +90,7 @@ await p.eval(`document.querySelector(".lens-input").select()`);
 await p.type("作者这里是在反对读书吗？");
 await p.sleep(100);
 await shot("r6-asking.png");
-await p.eval(`window.__mgMock = { delay: 6, chunk: 6, search: true, searchDelay: 900, queries: ["reading and cognitive flexibility study"], text: "文本之外：今天的研究并不支持“多读使头脑失去弹性”的笼统说法。阅读与认知能力总体呈正相关；真正的问题是被动、走神的阅读。", sources: [{ n: 1, url: "https://example.org/meta", title: "Reading and cognition: a preregistered meta-analysis", site: "example.org", date: "2024-05-01" }, { n: 2, url: "https://example.com/mind-wandering", title: "Mind wandering while reading", site: "example.com" }], final: "文本之外：今天的研究并不支持“多读使头脑失去弹性”的笼统说法。阅读与认知能力总体呈正相关[1]；==真正的问题是被动、走神的阅读==[2]。" }`);
+await p.eval(`window.__mgMock = { delay: 6, chunk: 6, search: true, searchDelay: 900, queries: ["reading and cognitive flexibility study"], text: "文本之外：今天的研究并不支持“多读使头脑失去弹性”的笼统说法。阅读与认知能力总体呈正相关；真正的问题是被动、走神的阅读。", sources: [{ n: 1, url: "https://example.org/meta", title: "Reading and cognition: a preregistered meta-analysis", site: "example.org", date: "2024-05-01", quotes: ["Across forty samples, more reading went with slightly better scores on tests of reasoning."] }, { n: 2, url: "https://example.com/mind-wandering", title: "Mind wandering while reading", site: "example.com" }], final: "文本之外：今天的研究并不支持“多读使头脑失去弹性”的笼统说法。阅读与认知能力总体呈正相关[1]；==真正的问题是被动、走神的阅读==[2]。" }`);
 await p.key("Enter");
 await p.sleep(500);
 check("searching is announced with the query", await p.eval(`/正在联网搜索/.test(document.querySelector(".gloss.is-open .turn-wait")?.textContent || "") && /cognitive flexibility/.test(document.querySelector(".turn-queries")?.textContent || "")`));
@@ -103,6 +103,18 @@ eq("sources listed under the answer", [web.rows, web.searched], [2, true]);
 check("two notes do not overlap", await p.eval(`(() => { const a = [...document.querySelectorAll(".gloss")].map(g => g.getBoundingClientRect()).sort((x, y) => x.top - y.top); return a.length === 2 && a[0].bottom <= a[1].top + 1; })()`));
 await p.sleep(400);
 await shot("r8-web.png");
+// The page's own words stay out of the note and behind the number: pointing at it shows them.
+const kept = await p.eval(`(() => { const g = document.querySelector(".gloss.is-open"); const chips = [...g.querySelectorAll(".cite-web")]; return { inNote: /Across forty samples/.test(g.querySelector(".answer").textContent), first: chips[0].dataset.tipMore || "", second: chips[1].dataset.tipMore || "", row: g.querySelector(".source").dataset.tipMore || "" }; })()`);
+check("a passage from the page is not printed in the note", kept.inNote === false, kept);
+check("it is kept behind its source's number, and only where there is one", /Across forty samples/.test(kept.first) && kept.second === "" && /Across forty samples/.test(kept.row), kept);
+const chip = await p.center(".gloss.is-open .cite-web");
+await p.move(chip.x, chip.y);
+await p.sleep(900);
+const tip = await p.eval(`(() => { const t = document.querySelector(".tip.has-more"); if (!t) return null; const r = t.getBoundingClientRect(); return { name: t.querySelector("span").textContent, passage: t.querySelector(".tip-more").textContent, onScreen: r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight, width: Math.round(r.width) }; })()`);
+check("pointing at the number shows the page's name and, under it, the passage", !!tip && /preregistered meta-analysis/.test(tip.name) && /^“Across forty samples.*reasoning\.”$/.test(tip.passage) && tip.onScreen && tip.width <= 340, tip);
+await shot("r8b-passage.png");
+await p.move(chip.x - 300, chip.y + 200);
+await p.sleep(200);
 
 // ── highlighting: one press on a colour, drawn across the line
 await p.key("Escape");

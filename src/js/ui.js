@@ -96,7 +96,11 @@ function toggle(checked, onChange, labelKey) {
     const text = el.dataset.tip;
     if (!text || !el.isConnected) return;
     tip?.remove();
-    tip = h("div.tip", { role: "tooltip" }, h("span", text), el.dataset.tipKbd ? h("kbd", el.dataset.tipKbd) : null);
+    // `data-tip-more` is a second, longer thing to say, set under the first: the passage of a
+    // page under the page's name, where a short label alone would not do.
+    const more = el.dataset.tipMore;
+    tip = h("div.tip", { role: "tooltip" }, h("span", text), el.dataset.tipKbd ? h("kbd", el.dataset.tipKbd) : null, more ? h("span.tip-more", more) : null);
+    if (more) tip.classList.add("has-more");
     layers().appendChild(tip);
     const r = el.getBoundingClientRect();
     const w = tip.offsetWidth;

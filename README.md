@@ -14,7 +14,7 @@ There is no server, no account and nothing to install. Texts, notes and highligh
 ## What it does
 
 - **Answers in the margin.** Select a sentence and start typing, or tap a ready question: explain, define, simplify, fact-check, related passages, counterpoint. The answer streams in beside the passage, cites paragraphs as ¶ marks you can hover and jump to, and takes follow-up questions.
-- **Web search when the text cannot know.** A fact-check searches the web and lists its sources under the answer. Available with DeepSeek, OpenAI and Claude.
+- **Web search when the text cannot know.** A fact-check searches the web and lists its sources under the answer. Available with DeepSeek, OpenAI and Claude. With Claude, pointing at a source's number shows the passage of the page that the statement rests on.
 - **Translation as you read.** Switch it on and each passage that is not in your language gets a translation printed under it as you reach it. Passages you scroll past are not translated. Every request carries the title, the author, the section heading and the neighbouring passages with their earlier translations, so names and terms stay the same from page to page. A translated passage is stored and never paid for twice.
 - **A brief before you commit.** Two sentences of gist, the claims that carry it, the cautions worth knowing, and a map of the text that becomes its outline.
 - **Highlights and your own notes.** Four inks, a remark of your own beside any highlight, and a notebook that lists everything in reading order. Notes export as Markdown; the whole library exports as one backup file.
@@ -106,7 +106,7 @@ A push to `main` builds the file, runs the browser-free checks and publishes the
 
 Built for and tested in Chrome on macOS. It should work in any current Chromium browser; Safari and Firefox are untested. PDFs, importing by address, read-aloud and syncing between devices are deliberately left out.
 
-Answers and translation were checked against each service with the model the app picks for it, and on Claude with Sonnet and Haiku as well. Haiku is run at medium effort, the level at which it kept every rule of translation (at low it did not, and at its highest it took minutes over each answer). One fault remains with it: after a web search it sometimes pastes a sentence from a page, in the page's own language, into the note.
+Answers and translation were checked against each service with the model the app picks for it, and on Claude with Sonnet and Haiku as well. Haiku is run at medium effort, the level at which it kept every rule of translation (at low it did not, and at its highest it took minutes over each answer). After a web search it sometimes sets down a sentence of a page in the page's own language; such a sentence is kept out of the note and behind its source's number. Now and then it answers a fact-check without citing a page at all.
 
 ## Credits
 

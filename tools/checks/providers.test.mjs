@@ -132,4 +132,50 @@ plan = {
 const spent = await run(`completeChat({ provider: "anthropic", model: "claude-haiku-5-5", system: ["The text."], messages: [{ role: "user", content: "hi" }] })`);
 eq("all thought and no answer is reported as that, with the tokens it used", [spent.ok, spent.error?.code, spent.usage?.output], [false, "only-thinking", 128000]);
 
+// 10. Claude ties a source to a stretch of its answer and sends the page's passage along. The
+//     passage is kept behind the source's number. Where the stretch is nothing but that passage
+//     again, in the page's language and not the note's, it is not written into the note.
+const PASSAGE = "People who read at least once a week showed a slower decline in memory over the fourteen years of the study.";
+const pieces = (words) => words.match(/[\s\S]{1,23}/g) || [];
+const plainBlock = (index, words) => [{ type: "content_block_start", index, content_block: { type: "text", text: "" } }, ...pieces(words).map((text) => ({ type: "content_block_delta", index, delta: { type: "text_delta", text } })), { type: "content_block_stop", index }];
+const citedBlock = (index, words, passage = PASSAGE, url = "https://example.org/study") => [
+  { type: "content_block_start", index, content_block: { type: "text", text: "", citations: [] } },
+  { type: "content_block_delta", index, delta: { type: "citations_delta", citation: { type: "web_search_result_location", url, title: "A study of readers", encrypted_index: "x", cited_text: passage } } },
+  ...pieces(words).map((text) => ({ type: "content_block_delta", index, delta: { type: "text_delta", text } })),
+  { type: "content_block_stop", index },
+];
+const claude = async (blocks, extra = `, lang: "zh"`) => {
+  plan = { [MESSAGES]: { sse: [{ type: "message_start", message: { usage: { input_tokens: 30 } } }, ...blocks.flat(), { type: "message_delta", delta: { stop_reason: "end_turn" }, usage: { output_tokens: 40 } }, { type: "message_stop" }] } };
+  const r = await run(`completeChat({ provider: "anthropic", model: "claude-haiku-5-5", system: ["The text."], messages: [{ role: "user", content: "check this" }], search: true${extra} })`);
+  return { text: r.text, quotes: (r.sources || []).map((s) => s.quotes || []), n: (r.sources || []).length };
+};
+let got = await claude([plainBlock(0, "一项追踪研究发现，每周读书的人认知衰退更慢"), citedBlock(1, PASSAGE), plainBlock(2, "。但这只是相关。")]);
+eq("the page's passage, set down again after the answer's own statement, is left out of the note", got.text, "一项追踪研究发现，每周读书的人认知衰退更慢[1]。但这只是相关。");
+eq("and is kept behind the source's number", got.quotes, [[PASSAGE]]);
+got = await claude([plainBlock(0, "研究显示，"), citedBlock(1, "经常阅读的人认知衰退更慢"), plainBlock(2, "。")]);
+eq("the answer's own words on a source are written out as before", got.text, "研究显示，经常阅读的人认知衰退更慢[1]。");
+eq("with the passage they rest on kept behind the number all the same", got.quotes, [[PASSAGE]]);
+got = await claude([plainBlock(0, "A long study found a link. "), citedBlock(1, PASSAGE + " "), plainBlock(2, "It shows no cause.")], `, lang: "en"`);
+eq("in an English note an English passage may be the sentence itself: it stays, mark before the space", got.text, `A long study found a link. ${PASSAGE}[1] It shows no cause.`);
+got = await claude([plainBlock(0, "结论如此"), citedBlock(1, ""), plainBlock(2, "。")]);
+eq("a source tied to no words of its own is just a mark", [got.text, got.quotes], ["结论如此[1]。", [[PASSAGE]]]);
+const FULLER = PASSAGE + " The effect held at every level of schooling.";
+got = await claude([plainBlock(0, "每周读书的人认知衰退更慢"), citedBlock(1, FULLER, PASSAGE.slice(0, 90))]);
+eq("where the model wrote out more of the page than the service quotes, what it wrote is what is kept", [got.text, got.quotes], ["每周读书的人认知衰退更慢[1]", [[FULLER]]]);
+// As often as not the sentence set down is another sentence of the same page than the one the service quotes.
+const ELSEWHERE = "Higher scores at the outset went with more reading three years later, not the other way about.";
+got = await claude([plainBlock(0, "也有分析提示二者互相影响"), citedBlock(1, ELSEWHERE), plainBlock(2, "。")]);
+eq("a whole sentence in the page's language is the page speaking, whichever of its sentences it is", [got.text, got.quotes], ["也有分析提示二者互相影响[1]。", [[ELSEWHERE, PASSAGE]]]);
+got = await claude([plainBlock(0, "研究者称之为"), citedBlock(1, "cognitive flexibility"), plainBlock(2, "。")]);
+eq("a term left in the page's language inside the note's own sentence stays where it is", got.text, "研究者称之为cognitive flexibility[1]。");
+got = await claude([plainBlock(0, "原文写道 "), citedBlock(1, "slower decline in memory over"), plainBlock(2, "。")]);
+eq("a short phrase is left out only when it repeats the quoted passage", [got.text, got.quotes], ["原文写道[1]。", [[PASSAGE]]]);
+got = await claude([plainBlock(0, "A study found: "), citedBlock(1, "每周至少读一次书的老年人在十四年的随访中记忆衰退更慢。", "每周至少读一次书的老年人在十四年的随访中记忆衰退更慢。"), plainBlock(2, " That is a link, not a cause.")], `, lang: "en"`);
+eq("the same the other way round: a Chinese sentence from a page is kept out of an English note", [got.text, got.quotes], ["A study found:[1] That is a link, not a cause.", [["每周至少读一次书的老年人在十四年的随访中记忆衰退更慢。"]]]);
+got = await claude([plainBlock(0, "每周读书的人认知衰退更慢"), citedBlock(1, PASSAGE), plainBlock(2, "。")], "");
+eq("with no language given, the note's own words so far say which language it is in", got.text, "每周读书的人认知衰退更慢[1]。");
+got = await claude([plainBlock(0, "甲"), citedBlock(1, "", "First passage of the page, long enough to keep."), plainBlock(2, "乙"), citedBlock(3, "", "Second passage of the same page, also long enough."), plainBlock(4, "丙"), citedBlock(5, "", "First passage of the page, long enough to keep."), plainBlock(6, "丁"), citedBlock(7, "", "A passage from another page altogether, kept apart.", "https://example.com/other")]);
+eq("one source cited for two passages keeps both, once each; another source keeps its own", [got.text, got.quotes], ["甲[1]乙[1]丙[1]丁[2]", [["First passage of the page, long enough to keep.", "Second passage of the same page, also long enough."], ["A passage from another page altogether, kept apart."]]]);
+eq("a statement that only shares a few words with the page is not taken for the page", [run(`repeatsPassage("Reading slows cognitive decline, one study of older adults suggests.", ${JSON.stringify(PASSAGE)})`), run(`repeatsPassage(${JSON.stringify(PASSAGE.slice(8, 100))}, ${JSON.stringify(PASSAGE)})`), run(`repeatsPassage("“" + ${JSON.stringify(PASSAGE.toUpperCase())} + "”", ${JSON.stringify(PASSAGE)})`)], [false, true, true]);
+
 done("the service layer, offline");

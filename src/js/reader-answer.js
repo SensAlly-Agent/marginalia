@@ -186,6 +186,9 @@ function renderAnswer(el, text, { sources = [], ctx = null, streaming = false, f
           for (const source of cited) {
             const link = outLink("a.cite.cite-web", source.url, String(source.n));
             link.dataset.tip = source.title && source.title !== source.site ? `${source.title} · ${source.site}` : source.site;
+            // The page's own words, where the service gave them: seen by pointing at the number.
+            const passage = passageTip(source);
+            if (passage) link.dataset.tipMore = passage;
             parent.appendChild(link);
           }
         } else put(parent, a, a + m[0].length);
@@ -257,6 +260,16 @@ function answerView(el, ctx) {
   };
 }
 
+/**
+ * The passages a source was cited for, as the lines of a tooltip. They are the page's own words
+ * and stay out of the note itself; a reader who wants to see what a statement rests on points
+ * at its number.
+ */
+function passageTip(source) {
+  const passages = Array.isArray(source.quotes) ? source.quotes.filter((q) => typeof q === "string" && q.trim()) : [];
+  return passages.map((q) => `“${q.trim()}”`).join("\n");
+}
+
 /** The list set below an answer that drew on the web: each source it used, under the number the answer gives it. */
 function sourcesList(sources) {
   const list = h("ol.sources");
@@ -270,6 +283,11 @@ function sourcesList(sources) {
       h("span.source-site", titled ? source.site : source.date || ""),
       icon("arrow-ur", 12, { class: "source-go" })
     );
+    const passage = passageTip(source);
+    if (passage) {
+      row.dataset.tip = titled ? source.title : source.site;
+      row.dataset.tipMore = passage;
+    }
     list.appendChild(h("li", row));
   }
   return list;

@@ -196,10 +196,83 @@ function sourceList() {
       byUrl.set(url, s);
       return s.n;
     },
+    /**
+     * Keeps a passage of the page behind its number: the page's own words that a statement in
+     * the answer rests on. A reader sees it by pointing at the number. Three to a source at
+     * most; a passage that is part of one already kept is not kept twice.
+     */
+    quote(n, words) {
+      const s = list[n - 1];
+      const passage = String(words || "").replace(/\s+/g, " ").trim().slice(0, 320);
+      if (!s || passage.length < 12) return false;
+      const kept = (s.quotes ||= []);
+      const at = kept.findIndex((q) => q.includes(passage) || passage.includes(q));
+      if (at >= 0) {
+        if (passage.length <= kept[at].length) return false;
+        kept[at] = passage;
+        return true;
+      }
+      if (kept.length >= 3) return false;
+      kept.push(passage);
+      return true;
+    },
     snapshot() {
-      return list.map((s) => ({ ...s }));
+      return list.map((s) => (s.quotes ? { ...s, quotes: [...s.quotes] } : { ...s }));
     },
   };
+}
+
+/** How many characters the longest run shared by two strings has. Both are short (a sentence, a passage). */
+function longestShared(a, b) {
+  let best = 0;
+  let above = new Uint16Array(b.length + 1);
+  for (let i = 1; i <= a.length; i++) {
+    const row = new Uint16Array(b.length + 1);
+    for (let j = 1; j <= b.length; j++) {
+      if (a.charCodeAt(i - 1) !== b.charCodeAt(j - 1)) continue;
+      row[j] = above[j - 1] + 1;
+      if (row[j] > best) best = row[j];
+    }
+    above = row;
+  }
+  return best;
+}
+
+/**
+ * Whether a stretch of an answer is the page's passage over again, not a statement about it:
+ * most of the shorter of the two is one unbroken run found in the other.
+ */
+function repeatsPassage(words, passage) {
+  const plain = (s) => String(s || "").toLowerCase().replace(/[\s\u00a0]+/g, " ").replace(/[“”"'‘’]/g, "").trim();
+  const a = plain(words);
+  const b = plain(passage);
+  if (a.length < 20 || b.length < 20) return false;
+  return longestShared(a, b) >= Math.max(20, Math.min(a.length, b.length) * 0.6);
+}
+
+/**
+ * How far a stretch of words is from the language of the note it sits in: 0 when it is in the
+ * note's language, 1 for a phrase in another (no Chinese at all in a Chinese note, nothing but
+ * Chinese in an English one), 2 when that phrase is as long as a sentence.
+ */
+function foreignToNote(words, noteIsChinese) {
+  const han = (words.match(/[\u3400-\u9fff]/g) || []).length;
+  const latin = (words.match(/[A-Za-z]{2,}/g) || []).length;
+  if (noteIsChinese) return han > 0 || latin < 4 ? 0 : latin >= 8 ? 2 : 1;
+  return latin > 1 || han < 8 ? 0 : han >= 16 ? 2 : 1;
+}
+
+/**
+ * Whether a stretch that carries a source is the page speaking and not the note. Seen on the
+ * wire: the smallest model states a finding in the reader's language and then sets down a
+ * sentence of the page, in the page's language, before the mark. Often that sentence is the
+ * passage the service quotes, word for word; as often it is another sentence of the same page.
+ * So a whole sentence in the page's language counts by itself, and a shorter phrase counts when
+ * it repeats the quoted passage.
+ */
+function pageSpeaking(words, passages, noteIsChinese) {
+  const far = foreignToNote(words, noteIsChinese);
+  return far === 2 || (far === 1 && passages.some((p) => repeatsPassage(words, p)));
 }
 
 /**
@@ -477,8 +550,20 @@ async function* anthropicStream(req) {
     const res = await post("https://api.anthropic.com/v1/messages", headers, body, req.signal);
     const blocks = [];
     const partial = new Map();
-    /** Cited text holds back its trailing space so the mark lands against the words: "…2026.[1] Next". */
+    /**
+     * A stretch of the answer that carries a source is kept back until it ends. It is a clause
+     * at most, so the reader waits a moment for it, and only then can it be told what it is:
+     * the answer's own words, which are written out with the mark after them ("…2026.[1] Next"),
+     * or the page's passage over again in the page's language, which the smallest model
+     * sometimes sets down straight after saying the same thing in the reader's. That passage
+     * is not written into the note a second time. Nothing is thrown away: it is kept with its
+     * source, and pointing at the number shows it.
+     */
     const held = new Map();
+    // Spaces at the end of a plain stretch wait to see what follows. Before words they are
+    // written; before a mark standing alone (its words left out) they are dropped, so that the
+    // mark sits against the statement it belongs to.
+    let space = "";
     stop = null;
 
     for await (const frame of readSSE(res, req.signal)) {
@@ -499,10 +584,11 @@ async function* anthropicStream(req) {
         if (b.type === "server_tool_use" && b.name === "web_search") {
           partial.set(ev.index, "");
           yield { type: "search", queries: b.input?.query ? [b.input.query] : [] };
-        } else if (b.type === "text" && Array.isArray(b.citations)) held.set(ev.index, { ws: "", marks: [] });
-        if (b.type === "text" && b.text) {
-          text += b.text;
-          yield { type: "text", text: b.text };
+        } else if (b.type === "text" && Array.isArray(b.citations)) held.set(ev.index, { words: b.text || "", marks: [], passages: [] });
+        if (b.type === "text" && b.text && !held.has(ev.index)) {
+          text += space + b.text;
+          yield { type: "text", text: space + b.text };
+          space = "";
         }
       } else if (ev.type === "content_block_delta") {
         const d = ev.delta || {};
@@ -510,21 +596,21 @@ async function* anthropicStream(req) {
         if (d.type === "text_delta" && d.text) {
           if (b) b.text = (b.text || "") + d.text;
           const h = held.get(ev.index);
-          let out = d.text;
-          if (h) {
-            const all = h.ws + d.text;
-            const body2 = all.replace(/\s+$/, "");
-            h.ws = all.slice(body2.length);
-            out = body2;
-          }
-          if (out) {
-            text += out;
-            yield { type: "text", text: out };
+          if (h) h.words += d.text;
+          else {
+            const all = space + d.text;
+            const solid = all.replace(/[ \t]+$/, "");
+            space = all.slice(solid.length);
+            if (solid) {
+              text += solid;
+              yield { type: "text", text: solid };
+            }
           }
         } else if (d.type === "citations_delta" && d.citation) {
           if (b) (b.citations ||= []).push(d.citation);
           const n = d.citation.url ? sources.cite(d.citation.url, d.citation.title) : 0;
-          const h = held.get(ev.index) || held.set(ev.index, { ws: "", marks: [] }).get(ev.index);
+          const h = held.get(ev.index) || held.set(ev.index, { words: "", marks: [], passages: [] }).get(ev.index);
+          if (n) h.passages.push({ n, words: d.citation.cited_text || "" });
           if (n && !h.marks.includes(n)) {
             h.marks.push(n);
             yield { type: "sources", sources: sources.snapshot() };
@@ -548,12 +634,25 @@ async function* anthropicStream(req) {
         if (partial.has(ev.index) && b?.input?.query) yield { type: "search", queries: [b.input.query] };
         const h = held.get(ev.index);
         if (h) {
-          const tail = h.marks.map((n) => `[${n}]`).join("") + h.ws;
-          if (tail) {
-            text += tail;
-            yield { type: "text", text: tail };
-          }
           held.delete(ev.index);
+          const words = h.words.replace(/\s+$/, "");
+          const gap = h.words.slice(words.length);
+          const noteIsChinese = req.lang ? req.lang === "zh" : /[\u3400-\u9fff]/.test(text);
+          const repeated = pageSpeaking(words, h.passages.map((p) => p.words), noteIsChinese);
+          // Everything goes behind the number: first the words left out of the note, if any, so
+          // that nothing the model wrote is lost, then the passage the service quotes.
+          let kept = false;
+          for (const p of h.passages) {
+            if (repeated) kept = sources.quote(p.n, words) || kept;
+            kept = sources.quote(p.n, p.words) || kept;
+          }
+          const out = (repeated ? "" : space + words) + h.marks.map((n) => `[${n}]`).join("") + gap;
+          space = "";
+          if (out) {
+            text += out;
+            yield { type: "text", text: out };
+          }
+          if (kept) yield { type: "sources", sources: sources.snapshot() };
         }
       } else if (ev.type === "message_delta") {
         if (ev.delta?.stop_reason) stop = ev.delta.stop_reason;
@@ -566,6 +665,11 @@ async function* anthropicStream(req) {
       }
     }
     if (req.signal?.aborted) return yield { type: "aborted" };
+    // Whatever space was still waiting belongs to the text: a turn that pauses goes on after it.
+    if (space) {
+      text += space;
+      yield { type: "text", text: space };
+    }
     if (stop !== "pause_turn") break;
     const sofar = blocks
       .filter((b) => b && !(b.type === "text" && !b.text))
