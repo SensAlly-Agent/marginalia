@@ -296,7 +296,7 @@ function sourcesList(sources) {
 /* ── usage ── */
 
 L({
-  "usage.tokens": ["{n} 词元", "{n} tokens"],
+  "usage.tokens": ["{n} Token", "{n} tokens"],
   "usage.detail": ["输入 {input}（其中 {cached} 来自缓存），输出 {output}", "{input} in ({cached} from cache), {output} out"],
   "usage.searches": ["，联网搜索 {n} 次", ", {n} web searches"],
 });

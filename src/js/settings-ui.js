@@ -37,7 +37,7 @@ L({
   "set.length.normal": ["适中", "Concise"],
   "set.length.long": ["详尽", "Fuller"],
   "set.search": ["联网搜索", "Web search"],
-  "set.search.hint": ["由模型决定何时搜索；“核查”总会搜索。搜索会多用一些词元。", "The model decides when to search; Fact-check always does. Searching uses more tokens."],
+  "set.search.hint": ["由模型决定何时搜索；“核查”总会搜索。搜索会多用一些 Token。", "The model decides when to search; Fact-check always does. Searching uses more tokens."],
   "set.search.na": ["当前服务不支持。", "Not available with this service."],
   "set.file": ["自动归类", "File new texts"],
   "set.file.hint": ["导入时把标题和开头一段发给模型，用来选主题和标签。", "On import, the title and opening go to the model to choose a topic and tags."],

@@ -48,6 +48,7 @@ const fin = await p.eval(`(() => { const g = document.querySelector(".gloss.is-o
 eq("key sentence is marked", fin.key, "知识的价值不在数量，而在是否经过自己的整理");
 eq("paragraph citations are live marks", fin.cites, ["¶1", "¶3", "¶12"]);
 eq("list drawn, no raw marks left", [fin.items, fin.raw], [2, false]);
+check("what the answer used is counted in Token, the word left as it is in Chinese", /^\d+(\.\d)?k? Token$/.test(fin.usage), fin.usage);
 check("note is level with its passage", await p.eval(`(() => { const g = document.querySelector(".gloss.is-open").getBoundingClientRect(); const m = document.querySelector(".mk-gloss").getBoundingClientRect(); return Math.abs(g.top - m.top) < 14; })()`));
 await p.sleep(300);
 await shot("r4-answer.png");
